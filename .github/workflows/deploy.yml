@@ -1,0 +1,39 @@
+name: Deploy site to nataliewindsor.uk
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the pages into public/
+        run: node build.mjs
+
+      - name: Make sure the server folder ends with a slash
+        env:
+          FTP_FOLDER: ${{ secrets.FTP_FOLDER }}
+        run: echo "SERVER_DIR=${FTP_FOLDER%/}/" >> "$GITHUB_ENV"
+
+      - name: Upload public/ (adds and updates files; deletes nothing it did not upload)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./public/
+          server-dir: ${{ env.SERVER_DIR }}
